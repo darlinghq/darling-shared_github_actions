@@ -34,7 +34,7 @@ runs:
 
     - name: Install dependencies
       run: |
-        sudo apt-get update && sudo apt-get install devscripts equivs debhelper
+        sudo apt-get update && sudo apt-get install devscripts equivs debhelper ccache
         sudo mk-build-deps -i -r -t "apt-get --no-install-recommends -y" debian/control
       shell: bash
 
@@ -44,10 +44,48 @@ runs:
         sudo rm -rf /usr/share/dotnet
       shell: bash
 
-    - name: Build DEBs
+    # The same settings as darling's own workflow (.github/workflows/actions.yaml
+    # there explains them), but smaller: a build fills 3.4 GB, and two caches have to
+    # fit into the repository's 10GB. debuild scrubs the environment, hence the system-wide file.
+    - name: Configure ccache
       run: |
-        ./tools/debian/make-deb
+        sudo tee /etc/ccache.conf > /dev/null <<EOF
+        cache_dir = ${HOME}/.ccache
+        max_size = 5G
+        compiler_check = content
+        sloppiness = time_macros,include_file_mtime,include_file_ctime
+        EOF
       shell: bash
+
+    - name: Restore ccache
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/.ccache
+        key: ccache-darling-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: ccache-darling-
+
+    # GitHub kills a job at 6 hours, which would leave no time to save the cache.
+    - name: Build DEBs
+      id: build
+      run: |
+        ccache --zero-stats
+        timeout 320m ./tools/debian/make-deb
+      shell: bash
+
+    - name: ccache statistics
+      if: always()
+      run: ccache --show-stats --verbose
+      shell: bash
+
+    # Only pushes save: a cache per pull request would push the shared one out of
+    # the repository's 10GB. A failed build saves too, so the next one starts warmer,
+    # but not one that was cancelled while the old cache was still being unpacked.
+    - name: Save ccache
+      if: always() && github.event_name == 'push' && steps.build.outcome != 'skipped'
+      uses: actions/cache/save@v4
+      with:
+        path: ~/.ccache
+        key: ccache-darling-${{ github.run_id }}-${{ github.run_attempt }}
 
     - name: Move DEBs
       run: |
