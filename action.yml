@@ -102,11 +102,11 @@ runs:
       run: ccache --show-stats --verbose
       shell: bash
 
-    # Only pushes save: a cache per pull request would push the shared one out of
+    # Pull requests don't save: a cache per pull request would push the shared one out of
     # the repository's 10GB. A failed build saves too, so the next one starts warmer,
     # but not one that was cancelled while the old cache was still being unpacked.
     - name: Save ccache
-      if: always() && github.event_name == 'push' && steps.build.outcome != 'skipped'
+      if: always() && github.event_name != 'pull_request' && steps.build.outcome != 'skipped'
       uses: actions/cache/save@v4
       with:
         path: ~/.ccache
