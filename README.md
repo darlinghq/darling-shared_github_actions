@@ -8,6 +8,8 @@ The `submodule_full_regression_v1` branch checks a change to one of Darling's su
 
 To use it, copy [example/submodule_full_regression.yml](example/submodule_full_regression.yml) to `.github/workflows/submodule_full_regression.yml` in the submodule's repository, and set `submodule-path` to the path of the submodule in `darling`, for example `src/external/cocotron`.
 
+The workflow builds only when a maintainer asks for it. The run of a pull request waits for approval in the `ci-approval` environment, and "Run workflow" on the Actions page builds any branch without one. Before you add the workflow, create that environment in the repository's settings (Settings, Environments) and add the maintainers as required reviewers: GitHub creates a missing environment without any protection, and every pull request would then build at once.
+
 It builds all of the packages, so expect a run to take hours. The build passing doesn't say that the change works, because the action doesn't run any tests in Darling.
 
 ## Changing an action
